@@ -2,11 +2,18 @@ import os
 import uvicorn
 import gradio as gr
 from fastapi import FastAPI
+from src.app.core.init_settings import args
+from src.app.core.middlewares import setup_cors, setup_session
+from src.app.core.lifespan import app_lifespan
 from src.app.core.logging import logger
 from src.ui.gradio.agent_demo.app import build_agent_ui
 
-app = FastAPI()
+app = FastAPI(lifespan=app_lifespan)
 logger.info("FastAPI application started")
+
+# Set Middleware
+setup_cors(app)
+setup_session(app)
 
 # Gradio app - only agent UI
 agent_ui = build_agent_ui()
@@ -28,7 +35,8 @@ async def health():
 if __name__ == "__main__":
     uvicorn.run(
         app="src.app.main:app",
-        host="0.0.0.0",
-        port=int(os.getenv("PORT", 6000)),
-        reload=True,
+        host=args.host,
+        port=int(os.getenv("PORT", 8000)),
+        reload=args.mode == "dev",
+        workers=2,
     )

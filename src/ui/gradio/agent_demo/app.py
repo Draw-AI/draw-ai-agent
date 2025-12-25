@@ -25,10 +25,7 @@ def build_agent_ui():
     # Get the CSS theme
     css = get_modern_dark_theme()
 
-    with gr.Blocks(title="AI Agent Chat") as demo:
-
-        # Inject custom CSS
-        gr.HTML(f"<style>{css}</style>")
+    with gr.Blocks(css=css, title="AI Agent Chat", theme=gr.themes.Base()) as demo:
 
         # Session State - Generate unique session ID for each user session
         session_id = gr.State(lambda: str(uuid.uuid4()))
@@ -41,13 +38,16 @@ def build_agent_ui():
             # Chat interface header
             gr.HTML(get_chat_interface_header())
 
-            # Main chatbot (Gradio 6.0 compatible)
+            # Main chatbot with ChatMessage support
             chatbot = gr.Chatbot(
+                type="messages",
                 height=500,
                 show_label=False,
+                container=True,
+                show_copy_button=True,
+                layout="bubble",
                 elem_classes=["chatbot"],
-                buttons=["copy", "copy_all"],  # Gradio 6.0: replaces show_copy_button
-                value=[]
+                value=[]  # Initialize with empty ChatMessage list
             )
 
             # Input area with better spacing

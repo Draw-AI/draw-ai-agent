@@ -3,12 +3,12 @@ Event Listeners Module
 
 Handles all event callbacks for the Gradio UI.
 Simplified version without database-backed memory session.
-Compatible with Gradio 6.0+
 """
 
-from typing import List, Dict, Any
+from typing import List
 import json
 from agents import Runner
+from gradio import ChatMessage
 from openai.types.responses import ResponseTextDeltaEvent
 from src.agent import create_agent_sync
 from src.app.core.logging import logger
@@ -19,46 +19,42 @@ current_agent = create_agent_sync(CURRENT_AGENT_KEY)
 
 def clear_chat(session_id: str):
     """Clear the chat history."""
-    return []
+    return None
 
 
-def handle_user_message(user_message: str, history: List[Dict[str, Any]], session_id: str) -> tuple:
+def handle_user_message(user_message: str, history: List[ChatMessage], session_id: str) -> tuple:
     """
     Handles user message input and updates chat history.
 
     Args:
         user_message: The user's input message
-        history: Current chat history (list of dicts with role/content)
+        history: Current chat history
         session_id: Unique session identifier
 
     Returns:
         Tuple of (empty_string, updated_history)
     """
-    if history is None:
-        history = []
-    # Add user message to UI history (Gradio 6.0 format)
-    updated_history = history + [{"role": "user", "content": user_message}]
+    # Add user message to UI history
+    updated_history = history + [ChatMessage(role="user", content=user_message)]
     return "", updated_history
 
 
-async def handle_agent_message(history: List[Dict[str, Any]], session_id: str):
+async def handle_agent_message(history: List[ChatMessage], session_id: str):
     """
-    Handle agent message with real AI streaming.
+    Handle agent message with real AI streaming using ChatMessage format.
 
     Args:
         history: Current chat history from Gradio UI
         session_id: Unique session identifier
     """
-    if history is None:
-        history = []
-
     # Get the latest user message from history
     if history:
         last_message = history[-1]
-        if isinstance(last_message, dict):
-            user_input = last_message.get('content', '')
+        if hasattr(last_message, 'content'):
+            user_input = last_message.content
         else:
-            user_input = str(last_message)
+            # Fallback for dict format
+            user_input = last_message.get('content', '') if isinstance(last_message, dict) else ""
     else:
         user_input = ""
 
@@ -77,14 +73,14 @@ async def handle_agent_message(history: List[Dict[str, Any]], session_id: str):
             if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
                 # Add empty assistant message only when we start getting content
                 if not message_started:
-                    history.append({"role": "assistant", "content": ""})
+                    history.append(ChatMessage(role="assistant", content=""))
                     message_started = True
 
                 # Update the content of the current message
-                history[-1] = {
-                    "role": "assistant",
-                    "content": history[-1]["content"] + event.data.delta
-                }
+                history[-1] = ChatMessage(
+                    role="assistant",
+                    content=history[-1].content + event.data.delta
+                )
                 yield history
 
             elif event.type == "run_item_stream_event":
@@ -102,16 +98,20 @@ async def handle_agent_message(history: List[Dict[str, Any]], session_id: str):
                         try:
                             # Parse and format JSON
                             args_data = json.loads(tool_args) if isinstance(tool_args, str) else tool_args
-                            tool_content = f"**Using tool: {tool_name}**\n```json\n{json.dumps(args_data, indent=2, ensure_ascii=False)}\n```"
+                            # Use ensure_ascii=False to display Chinese characters properly
+                            tool_content = f"```json\n{json.dumps(args_data, indent=2, ensure_ascii=False)}\n```"
                         except (json.JSONDecodeError, TypeError, AttributeError):
-                            tool_content = f"**Using tool: {tool_name}**\n```\n{str(tool_args)}\n```"
+                            tool_content = f"```\n{str(tool_args)}\n```"
                     else:
-                        tool_content = f"**Using tool: {tool_name}**"
+                        tool_content = "No arguments"
 
-                    history.append({
-                        "role": "assistant",
-                        "content": tool_content
-                    })
+                    history.append(
+                        ChatMessage(
+                            role="assistant",
+                            content=tool_content,
+                            metadata={"title": f"Using tool '{tool_name}'"}
+                        )
+                    )
                     yield history
 
                     # Reset flag so next response content gets a new message
@@ -121,8 +121,9 @@ async def handle_agent_message(history: List[Dict[str, Any]], session_id: str):
 
     except Exception as e:
         logger.error(f"Error in agent response: {e}")
-        history.append({
-            "role": "assistant",
-            "content": f"Sorry, I'm having trouble responding right now. Error: {str(e)}"
-        })
+        history.append(ChatMessage(
+            role="assistant",
+            content=f"Sorry, I'm having trouble responding right now. Error: {str(e)}",
+            metadata={"title": "Error"}
+        ))
         yield history
