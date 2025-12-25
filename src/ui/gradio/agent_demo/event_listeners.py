@@ -2,7 +2,7 @@
 Event Listeners Module
 
 Handles all event callbacks for the Gradio UI.
-Simplified version without database-backed memory session.
+Includes memory session for persistent conversation history.
 """
 
 from typing import List
@@ -10,15 +10,15 @@ import json
 from agents import Runner
 from gradio import ChatMessage
 from openai.types.responses import ResponseTextDeltaEvent
-from src.agent import create_agent_sync
+from src.agent import current_agent
+from src.agent.memory import get_or_create_memory_session
 from src.app.core.logging import logger
-
-CURRENT_AGENT_KEY = "openai"
-current_agent = create_agent_sync(CURRENT_AGENT_KEY)
 
 
 def clear_chat(session_id: str):
-    """Clear the chat history."""
+    """Clear the chat history and optionally clear memory session."""
+    # Note: We could add memory session clearing here if needed
+    # For now, just clear the UI - memory persists for session continuity
     return None
 
 
@@ -29,7 +29,7 @@ def handle_user_message(user_message: str, history: List[ChatMessage], session_i
     Args:
         user_message: The user's input message
         history: Current chat history
-        session_id: Unique session identifier
+        session_id: Unique session identifier for memory persistence
 
     Returns:
         Tuple of (empty_string, updated_history)
@@ -41,11 +41,11 @@ def handle_user_message(user_message: str, history: List[ChatMessage], session_i
 
 async def handle_agent_message(history: List[ChatMessage], session_id: str):
     """
-    Handle agent message with real AI streaming using ChatMessage format.
+    Handle agent message with real AI streaming using ChatMessage format and memory session.
 
     Args:
         history: Current chat history from Gradio UI
-        session_id: Unique session identifier
+        session_id: Unique session identifier for memory persistence
     """
     # Get the latest user message from history
     if history:
@@ -59,10 +59,14 @@ async def handle_agent_message(history: List[ChatMessage], session_id: str):
         user_input = ""
 
     try:
-        # Run agent with streaming (no persistent memory session)
+        # Get or create memory session for this user session
+        memory_session = await get_or_create_memory_session(session_id)
+
+        # Run agent with memory session for persistent conversation history
         result = Runner.run_streamed(
             current_agent,
             input=user_input,
+            session=memory_session,
             max_turns=5
         )
 
