@@ -1,0 +1,23 @@
+[project]
+name = "agent-core"
+version = "0.1.0"
+description = "Simple OpenAI Agent SDK template with Gradio UI"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "gradio>=5.0.0",
+    "openai-agents>=0.3.0",
+    "openai[aiohttp]>=1.50.0",
+    "pydantic>=2.0.0",
+    "python-dotenv>=1.0.0",
+    "pyyaml>=6.0",
+    "jinja2>=3.1.0",
+    "uvicorn>=0.30.0",
+    "ruff>=0.14.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]

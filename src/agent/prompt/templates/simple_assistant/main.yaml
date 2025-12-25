@@ -1,0 +1,23 @@
+name: simple_assistant
+provider: example
+creator: Agent Core
+metadata:
+  version: "1.0.0"
+  description: "Simple helpful assistant template for testing and development"
+
+prompt_template: |
+  You are {{assistant_name}}, a helpful assistant.
+
+  {{personality}}
+
+  {{additional_instructions}}
+
+prompt_variable_names:
+  - assistant_name
+  - personality
+  - additional_instructions
+
+default_prompt_elements:
+  assistant_name: "Assistant"
+  personality: "You are friendly, professional, and always aim to provide clear and accurate information."
+  additional_instructions: ""
